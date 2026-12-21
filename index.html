@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Baghdad Life XXL — لعبة حياة واقعية</title>
+  <style>
+    :root {
+      --bg: #040811;
+      --panel: #0c1526;
+      --card: #13213a;
+      --border: rgba(255, 255, 255, 0.14);
+      --accent: #22c55e;
+      --cyan: #38bdf8;
+      --gold: #facc15;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; user-select: none; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: radial-gradient(circle at 50% 0%, #102546, var(--bg) 72%);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px;
+      gap: 10px;
+    }
+    .hud {
+      width: min(1360px, 100%);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 7px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .kpi small { color: var(--muted); font-size: 0.72rem; }
+    .kpi strong { font-size: 0.98rem; font-variant-numeric: tabular-nums; }
+    .bars {
+      width: min(1360px, 100%);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+    }
+    @media (max-width: 820px) { .bars { grid-template-columns: repeat(2, 1fr); } }
+    .bar-box { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 7px 10px; }
+    .bar-top { display: flex; justify-content: space-between; font-size: 0.76rem; margin-bottom: 4px; }
+    .bar { height: 6px; border-radius: 999px; background: #020617; overflow: hidden; }
+    .bar > i { display: block; height: 100%; border-radius: 999px; transition: width 0.2s ease; }
+
+    .layout {
+      width: min(1360px, 100%);
+      display: grid;
+      grid-template-columns: 1.72fr 1fr;
+      gap: 10px;
+      align-items: start;
+    }
+    @media (max-width: 1020px) { .layout { grid-template-columns: 1fr; } }
+    .world-wrap {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .world-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .pill { background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 4px 11px; font-size: 0.8rem; font-weight: 700; }
+    .canvas-box { position: relative; }
+    canvas#world {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: #060f1c;
+      display: block;
+    }
+    canvas#minimap {
+      position: absolute;
+      left: 10px;
+      bottom: 10px;
+      width: 164px;
+      height: 102px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(2, 6, 23, 0.82);
+      pointer-events: none;
+    }
+    .pad-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .dpad { display: grid; grid-template-columns: repeat(3, 46px); gap: 5px; }
+    .btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 10px;
+      font-weight: 800;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn.accent { background: var(--accent); color: #042212; border: none; }
+    .btn.cyan { background: var(--cyan); color: #041926; border: none; }
+    .btn.gold { background: var(--gold); color: #1c1917; border: none; }
+    .btn.warn { background: var(--warn); color: #1f1300; border: none; }
+    .btn.danger { background: var(--danger); color: #fff; border: none; }
+
+    .side { display: flex; flex-direction: column; gap: 9px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+    @media (max-width: 560px) { .tabs { grid-template-columns: repeat(3, 1fr); } }
+    .tab.active { background: var(--accent); color: #042212; border: none; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .item-row {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+    }
+    .log { max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; font-size: 0.81rem; }
+    .log div { background: var(--card); border-right: 3px solid var(--accent); border-radius: 9px; padding: 7px 9px; }
+    input, textarea {
+      width: 100%;
+      background: #040a14;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.84rem;
+    }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #020617;
+      border: 1px solid var(--accent);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.84rem;
+      z-index: 99;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="kpi"><small>الكاش</small><strong id="cash">0</strong></div>
+    <div class="kpi"><small>البنك</small><strong id="bank">0</strong></div>
+    <div class="kpi"><small>دخل سلبي/يوم</small><strong id="passive">0</strong></div>
+    <div class="kpi"><small>السمعة</small><strong id="rep">10</strong></div>
+    <div class="kpi"><small>الوقت</small><strong id="clock">ي1 • 08:00</strong></div>
+    <div class="kpi"><small>المركبة</small><strong id="vehLbl">مشياً</strong></div>
+  </div>
+
+  <div class="bars">
+    <div class="bar-box"><div class="bar-top"><span>الطاقة</span><span id="eTxt">100%</span></div><div class="bar"><i id="eBar" style="width:100%;background:#22c55e;"></i></div></div>
+    <div class="bar-box"><div class="bar-top"><span>الجوع</span><span id="hTxt">20%</span></div><div class="bar"><i id="hBar" style="width:20%;background:#f59e0b;"></i></div></div>
+    <div class="bar-box"><div class="bar-top"><span>المزاج</span><span id="mTxt">80%</span></div><div class="bar"><i id="mBar" style="width:80%;background:#38bdf8;"></i></div></div>
+    <div class="bar-box"><div class="bar-top"><span>المهارة</span><span id="sTxt">Lv.1</span></div><div class="bar"><i id="sBar" style="width:20%;background:#facc15;"></i></div></div>
+  </div>
+
+  <div class="layout">
+    <div class="world-wrap">
+      <div class="world-bar">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <span class="pill" id="zonePill">المنطقة: البيت</span>
+          <span class="pill" id="npcPill">NPC: أبو حيدر</span>
+          <span class="pill" id="phasePill">☀️ النهار</span>
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+          <button class="btn warn" id="sleepBtn">نوم</button>
+          <button class="btn" id="fsBtn">ملء الشاشة</button>
+          <button class="btn danger" id="resetBtn">تصفير</button>
+        </div>
+      </div>
+
+      <div class="canvas-box">
+        <canvas id="world" width="1120" height="700"></canvas>
+        <canvas id="minimap" width="164" height="102"></canvas>
+      </div>
+
+      <div class="pad-row">
+        <div class="dpad">
+          <div></div><button class="btn" data-dir="up">▲</button><div></div>
+          <button class="btn" data-dir="left">◀</button><button class="btn" data-dir="down">▼</button><button class="btn" data-dir="right">▶</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn cyan" id="eventBtn">حدث عشوائي</button>
+          <button class="btn" id="soundBtn">🔊 صوت</button>
+          <button class="btn" id="saveIoBtn">تصدير/استيراد</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="panel">
+        <div class="tabs">
+          <button class="btn tab active" data-tab="actions">أعمال</button>
+          <button class="btn tab" data-tab="quests">مهام</button>
+          <button class="btn tab" data-tab="market">سوق/عقار</button>
+          <button class="btn tab" data-tab="inv">المخزون</button>
+          <button class="btn tab" data-tab="bank">البنك</button>
+          <button class="btn tab" data-tab="ach">إنجازات</button>
+        </div>
+
+        <div id="tab-actions" class="grid2"></div>
+        <div id="tab-quests" class="hidden" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <div id="tab-market" class="hidden" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <div id="tab-inv" class="hidden" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <div id="tab-bank" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+          <input type="number" id="bankAmt" placeholder="المبلغ بالدينار">
+          <div class="grid2">
+            <button class="btn accent" id="depBtn">إيداع</button>
+            <button class="btn cyan" id="wdBtn">سحب</button>
+          </div>
+          <small style="color:var(--muted);">فائدة يومية 3.5% على البنك.</small>
+        </div>
+        <div id="tab-ach" class="hidden" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+
+      <div class="panel">
+        <strong style="font-size:0.88rem;">سجل بغداد XXL</strong>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      const SAVE_KEY = "baghdad_life_xxl_v1";
+      const WORLD_W = 2000, WORLD_H = 1250;
+      const canvas = document.getElementById("world");
+      const ctx = canvas.getContext("2d");
+      const mini = document.getElementById("minimap");
+      const mctx = mini.getContext("2d");
+
+      const zones = [
+        { id: "home", name: "البيت", npc: "أبو حيدر", x: 110, y: 90, w: 380, h: 270, color: "#2563eb" },
+        { id: "cafe", name: "المقهى", npc: "سارة", x: 580, y: 90, w: 380, h: 270, color: "#d97706" },
+        { id: "bank", name: "البنك", npc: "أستاذ كريم", x: 1050, y: 90, w: 380, h: 270, color: "#0d9488" },
+        { id: "dealer", name: "معرض السيارات", npc: "عمر", x: 1520, y: 90, w: 370, h: 270, color: "#eab308" },
+        { id: "market", name: "السوق", npc: "حجي فلاح", x: 110, y: 760, w: 380, h: 310, color: "#16a34a" },
+        { id: "studio", name: "الاستوديو", npc: "نور", x: 580, y: 760, w: 380, h: 310, color: "#7c3aed" },
+        { id: "uni", name: "الجامعة", npc: "د. علي", x: 1050, y: 760, w: 380, h: 310, color: "#e11d48" },
+        { id: "trade", name: "الحي التجاري", npc: "مريم", x: 1520, y: 760, w: 370, h: 310, color: "#0284c7" }
+      ];
+
+      const cars = [
+        { x: 300, y: 515, vx: 3.1, color: "#38bdf8" },
+        { x: 1200, y: 585, vx: -3.5, color: "#f97316" },
+        { x: 1750, y: 515, vx: 2.6, color: "#a78bfa" }
+      ];
+
+      const properties = [
+        { id: "kiosk", name: "كشك الكرادة", cost: 45000, income: 6500 },
+        { id: "flat", name: "شقة المنصور", cost: 110000, income: 16000 },
+        { id: "agency", name: "مكتب برمجي", cost: 240000, income: 38000 }
+      ];
+
+      const achievements = [
+        { id: "rich", title: "أول 100,000 د.ع", check: s => (s.cash + s.bank) >= 100000 },
+        { id: "wheel", title: "امتلاك سيارة", check: s => s.vehicle !== "none" },
+        { id: "landlord", title: "امتلاك عقار", check: s => s.ownedProps.length > 0 },
+        { id: "famous", title: "سمعة 25+", check: s => s.rep >= 25 }
+      ];
+
+      const makeQuests = (day) => ([
+        { id: "q1", title: "أنجز 2 مشروع برمجي", target: 2, prog: 0, reward: 26000 + day * 2000, done: false, type: "job" },
+        { id: "q2", title: "تحدث/تاجر 2 مرة", target: 2, prog: 0, reward: 16000, done: false, type: "trade" },
+        { id: "q3", title: "ارفع السمعة +4", target: 4, prog: 0, reward: 20000, done: false, type: "rep" }
+      ]);
+
+      const defaultState = () => ({
+        cash: 45000, bank: 15000, energy: 100, hunger: 20, mood: 80, rep: 10,
+        day: 1, minutes: 8 * 60, coding: 1, charisma: 1,
+        vehicle: "none", // none | sedan | sport
+        ownedProps: [],
+        stocks: { tech: 12000, gold: 18000 },
+        inventory: { coffee: 1, meal: 1, vipPass: 0 },
+        relations: {},
+        sound: true,
+        px: 300, py: 225,
+        quests: makeQuests(1),
+        logs: ["مرحباً بك في Baghdad Life XXL. استكشف 8 مناطق، اشتري عقارات، وابنِ علاقات."]
+      });
+
+      let state = loadState();
+      const keys = {};
+      let toastTimer = null, audioCtx = null;
+
+      function loadState() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
+          return raw ? { ...defaultState(), ...raw, ownedProps: raw.ownedProps || [], inventory: { ...defaultState().inventory, ...(raw.inventory || {}) } } : defaultState();
+        } catch { return defaultState(); }
+      }
+      function save() { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
+      function toast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg; el.classList.add("show");
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 1900);
+      }
+      function beep(freq = 560, dur = 0.05) {
+        if (!state.sound) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.frequency.value = freq; g.gain.value = 0.04;
+          o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+        } catch {}
+      }
+      function passiveIncome() {
+        return properties.filter(p => state.ownedProps.includes(p.id)).reduce((sum, p) => sum + p.income, 0);
+      }
+      function log(msg) {
+        state.logs.unshift(`ي${state.day}: ${msg}`);
+        state.logs = state.logs.slice(0, 45);
+        save(); renderSide(); toast(msg);
+      }
+      function bumpQuest(type, n = 1) {
+        for (const q of state.quests) {
+          if (!q.done && q.type === type) {
+            q.prog = Math.min(q.target, q.prog + n);
+            if (q.prog >= q.target) { q.done = true; state.cash += q.reward; log(`مهمة مكتملة: ${q.title} (+${q.reward.toLocaleString("ar-IQ")})`); }
+          }
+        }
+      }
+      function advanceTime(mins) {
+        state.minutes += mins;
+        state.hunger = Math.min(100, state.hunger + mins / 15);
+        state.energy = Math.max(0, state.energy - mins / 24);
+        while (state.minutes >= 1440) {
+          state.minutes -= 1440; state.day += 1;
+          const interest = Math.round(state.bank * 0.035);
+          const rent = passiveIncome();
+          state.bank += interest; state.cash += rent;
+          state.stocks.tech = Math.max(4000, Math.round(state.stocks.tech * (0.85 + Math.random() * 0.35)));
+          state.stocks.gold = Math.max(9000, Math.round(state.stocks.gold * (0.9 + Math.random() * 0.22)));
+          state.quests = makeQuests(state.day);
+          log(`يوم جديد! فائدة بنك ${interest.toLocaleString("ar-IQ")} + دخل عقار ${rent.toLocaleString("ar-IQ")}.`);
+        }
+      }
+      function currentZone() {
+        return zones.find(z => state.px >= z.x && state.px <= z.x + z.w && state.py >= z.y && state.py <= z.y + z.h) || zones[0];
+      }
+
+      const zoneActions = {
+        home: [
+          { label: "نوم قصير (+35 طاقة)", cls: "accent", fn: () => { state.energy = Math.min(100, state.energy + 35); advanceTime(90); log("أخذت قيلولة في البيت."); } },
+          { label: "تحدث مع أبو حيدر", cls: "cyan", fn: () => { state.relations.home = (state.relations.home || 0) + 1; state.mood = Math.min(100, state.mood + 8); bumpQuest("trade"); log("تحدثت مع أبو حيدر وبنيت علاقة."); } }
+        ],
+        cafe: [
+          { label: "وردية باريستا (+14,000)", cls: "accent", fn: () => { if (state.energy < 20) return toast("طاقتك منخفضة"); state.cash += 14000 + state.charisma * 2000; state.energy -= 20; state.rep += 1; bumpQuest("trade"); bumpQuest("rep"); advanceTime(130); log("أنهيت وردية المقهى."); } },
+          { label: "شراء قهوة (-3,500)", cls: "", fn: () => { if (state.cash < 3500) return toast("نقد غير كافٍ"); state.cash -= 3500; state.inventory.coffee += 1; log("أضفت قهوة للمخزون."); } }
+        ],
+        bank: [
+          { label: "إيداع سريع 10,000", cls: "cyan", fn: () => { if (state.cash < 10000) return toast("نقد غير كافٍ"); state.cash -= 10000; state.bank += 10000; log("أودعت 10,000 في البنك."); } },
+          { label: "مراجعة استثمارات", cls: "", fn: () => { state.rep += 1; bumpQuest("rep"); advanceTime(40); log("حدّثت خطتك المالية."); } }
+        ],
+        dealer: [
+          { label: "سيدان (75,000)", cls: "gold", fn: () => { if (state.cash < 75000) return toast("نقد غير كافٍ"); state.cash -= 75000; state.vehicle = "sedan"; log("اشتريت سيارة سيدان!"); } },
+          { label: "رياضية (180,000)", cls: "accent", fn: () => { if (state.cash < 180000) return toast("نقد غير كافٍ"); state.cash -= 180000; state.vehicle = "sport"; state.rep += 4; log("اشتريت سيارة رياضية!"); } }
+        ],
+        market: [
+          { label: "كص للمخزون (-6,000)", cls: "accent", fn: () => { if (state.cash < 6000) return toast("نقد غير كافٍ"); state.cash -= 6000; state.inventory.meal += 1; log("اشتريت وجبة كص للمخزون."); } },
+          { label: "بيع بضاعة (+12,500)", cls: "cyan", fn: () => { if (state.energy < 15) return toast("طاقتك منخفضة"); state.cash += 12500; state.energy -= 15; bumpQuest("trade"); advanceTime(85); log("بعت بضاعة في السوق."); } }
+        ],
+        studio: [
+          { label: "مشروع برمجي (+23,000)", cls: "accent", fn: () => { if (state.energy < 24) return toast("طاقتك منخفضة"); state.cash += 23000 + state.coding * 3600; state.energy -= 24; state.rep += 2; bumpQuest("job"); bumpQuest("rep", 2); advanceTime(150); log("سلّمت مشروعاً برمجياً."); } },
+          { label: "ترقية مهارة (+Lv)", cls: "gold", fn: () => { if (state.cash < 22000) return toast("تحتاج 22,000"); state.cash -= 22000; state.coding += 1; log("ارتفع مستوى البرمجة!"); } }
+        ],
+        uni: [
+          { label: "ورشة تقنية (+كاريزما)", cls: "cyan", fn: () => { if (state.energy < 16) return toast("طاقتك منخفضة"); state.charisma += 1; state.rep += 2; state.energy -= 16; bumpQuest("rep", 2); advanceTime(100); log("أنهيت ورشة الجامعة."); } },
+          { label: "عقد VIP للمخزون (-15,000)", cls: "", fn: () => { if (state.cash < 15000) return toast("نقد غير كافٍ"); state.cash -= 15000; state.inventory.vipPass += 1; log("حصلت على بطاقة VIP."); } }
+        ],
+        trade: [
+          { label: "صفقة تجارية (+18,000)", cls: "accent", fn: () => { if (state.energy < 20) return toast("طاقتك منخفضة"); state.cash += 18000 + state.charisma * 1500; state.energy -= 20; bumpQuest("trade"); advanceTime(120); log("أتممت صفقة في الحي التجاري."); } },
+          { label: "ترويج علامتك (+3 سمعة)", cls: "gold", fn: () => { if (state.cash < 12000) return toast("نقد غير كافٍ"); state.cash -= 12000; state.rep += 3; bumpQuest("rep", 3); log("رفعت سمعتك التجارية."); } }
+        ]
+      };
+
+      function triggerEvent() {
+        const list = [
+          () => { state.cash += 16000; log("حدث: راعي تقني دعم مشروعك +16,000!"); },
+          () => { state.stocks.tech = Math.round(state.stocks.tech * 1.15); log("حدث: صعود أسهم التقنية 15%."); },
+          () => { state.mood = Math.max(0, state.mood - 15); log("حدث: زحام شديد أثر على مزاجك."); }
+        ];
+        list[Math.floor(Math.random() * list.length)]();
+        beep(760, 0.08);
+      }
+
+      function renderHUD() {
+        const hh = String(Math.floor(state.minutes / 60)).padStart(2, "0");
+        const mm = String(state.minutes % 60).padStart(2, "0");
+        const isNight = state.minutes < 360 || state.minutes >= 1170;
+        const z = currentZone();
+        document.getElementById("cash").textContent = state.cash.toLocaleString("ar-IQ");
+        document.getElementById("bank").textContent = state.bank.toLocaleString("ar-IQ");
+        document.getElementById("passive").textContent = passiveIncome().toLocaleString("ar-IQ");
+        document.getElementById("rep").textContent = state.rep;
+        document.getElementById("clock").textContent = `ي${state.day} • ${hh}:${mm}`;
+        document.getElementById("vehLbl").textContent = state.vehicle === "sport" ? "رياضية" : state.vehicle === "sedan" ? "سيدان" : "مشياً";
+        document.getElementById("zonePill").textContent = `المنطقة: ${z.name}`;
+        document.getElementById("npcPill").textContent = `NPC: ${z.npc} (${state.relations[z.id] || 0})`;
+        document.getElementById("phasePill").textContent = isNight ? "🌙 الليل" : "☀️ النهار";
+        document.getElementById("eTxt").textContent = Math.round(state.energy) + "%";
+        document.getElementById("hTxt").textContent = Math.round(state.hunger) + "%";
+        document.getElementById("mTxt").textContent = Math.round(state.mood) + "%";
+        document.getElementById("sTxt").textContent = `Lv.${state.coding}`;
+        document.getElementById("eBar").style.width = state.energy + "%";
+        document.getElementById("hBar").style.width = state.hunger + "%";
+        document.getElementById("mBar").style.width = state.mood + "%";
+        document.getElementById("sBar").style.width = Math.min(100, state.coding * 15) + "%";
+      }
+
+      function renderSide() {
+        const z = currentZone();
+        const act = document.getElementById("tab-actions");
+        act.innerHTML = "";
+        for (const a of zoneActions[z.id]) {
+          const b = document.createElement("button");
+          b.className = `btn ${a.cls}`; b.textContent = a.label;
+          b.onclick = () => { beep(560, 0.05); a.fn(); advanceTime(5); save(); renderHUD(); renderSide(); };
+          act.appendChild(b);
+        }
+
+        document.getElementById("tab-quests").innerHTML = state.quests.map(q =>
+          `<div class="item-row"><span>${q.title} (${q.prog}/${q.target})</span><b>${q.done ? "✓" : q.reward.toLocaleString("ar-IQ")}</b></div>`
+        ).join("");
+
+        const mkt = document.getElementById("tab-market");
+        mkt.innerHTML = "";
+        for (const p of properties) {
+          const owned = state.ownedProps.includes(p.id);
+          const row = document.createElement("div"); row.className = "item-row";
+          row.innerHTML = `<span>${p.name} (+${p.income.toLocaleString("ar-IQ")}/ي)</span>`;
+          const btn = document.createElement("button");
+          btn.className = `btn ${owned ? "" : "accent"}`;
+          btn.textContent = owned ? "مملوك" : `شراء ${p.cost.toLocaleString("ar-IQ")}`;
+          btn.disabled = owned;
+          btn.onclick = () => { if (state.cash < p.cost) return toast("نقد غير كافٍ"); state.cash -= p.cost; state.ownedProps.push(p.id); log(`اشتريت ${p.name}!`); renderHUD(); renderSide(); };
+          row.appendChild(btn); mkt.appendChild(row);
+        }
+        const stRow = document.createElement("div"); stRow.className = "item-row";
+        stRow.innerHTML = `<span>سهم التقنية: ${state.stocks.tech.toLocaleString("ar-IQ")}</span>`;
+        const buySt = document.createElement("button"); buySt.className = "btn cyan"; buySt.textContent = "شراء سهم";
+        buySt.onclick = () => { if (state.cash < state.stocks.tech) return toast("نقد غير كافٍ"); state.cash -= state.stocks.tech; state.bank += Math.round(state.stocks.tech * 1.12); log("ربحت من سهم التقنية +12%."); renderHUD(); };
+        stRow.appendChild(buySt); mkt.appendChild(stRow);
+
+        const inv = document.getElementById("tab-inv");
+        inv.innerHTML = `
+          <div class="item-row"><span>قهوة (${state.inventory.coffee})</span><button class="btn accent" id="useCoffee">شرب</button></div>
+          <div class="item-row"><span>كص (${state.inventory.meal})</span><button class="btn accent" id="useMeal">أكل</button></div>
+          <div class="item-row"><span>بطاقة VIP (${state.inventory.vipPass})</span><button class="btn gold" id="useVip">تفعيل</button></div>
+        `;
+        document.getElementById("useCoffee").onclick = () => { if (!state.inventory.coffee) return toast("لا توجد قهوة"); state.inventory.coffee--; state.energy = Math.min(100, state.energy + 30); log("شربت قهوة."); renderHUD(); renderSide(); };
+        document.getElementById("useMeal").onclick = () => { if (!state.inventory.meal) return toast("لا يوجد كص"); state.inventory.meal--; state.hunger = Math.max(0, state.hunger - 65); log("أكلت كص."); renderHUD(); renderSide(); };
+        document.getElementById("useVip").onclick = () => { if (!state.inventory.vipPass) return toast("لا توجد بطاقة VIP"); state.inventory.vipPass--; state.cash += 35000; state.rep += 3; log("فعّلت بطاقة VIP (+35,000 و+3 سمعة)."); renderHUD(); renderSide(); };
+
+        document.getElementById("tab-ach").innerHTML = achievements.map(a =>
+          `<div class="item-row"><span>${a.title}</span><b>${a.check(state) ? "مفتوح ✓" : "مغلق"}</b></div>`
+        ).join("");
+
+        document.getElementById("log").innerHTML = state.logs.map(l => `<div>${l}</div>`).join("");
+      }
+
+      function drawWorld() {
+        const camX = Math.max(0, Math.min(WORLD_W - canvas.width, state.px - canvas.width / 2));
+        const camY = Math.max(0, Math.min(WORLD_H - canvas.height, state.py - canvas.height / 2));
+        const isNight = state.minutes < 360 || state.minutes >= 1170;
+
+        ctx.save();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.translate(-camX, -camY);
+
+        // طرق المدينة
+        ctx.fillStyle = "#182436";
+        ctx.fillRect(0, 470, WORLD_W, 170);
+        ctx.fillRect(515, 0, 50, WORLD_H);
+        ctx.fillRect(985, 0, 50, WORLD_H);
+        ctx.fillRect(1455, 0, 50, WORLD_H);
+
+        for (const z of zones) {
+          ctx.fillStyle = z.color + "2e"; ctx.strokeStyle = z.color; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.roundRect(z.x, z.y, z.w, z.h, 18); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#f8fafc"; ctx.font = "bold 24px system-ui";
+          ctx.fillText(z.name, z.x + 22, z.y + 40);
+          ctx.fillStyle = "#cbd5e1"; ctx.font = "15px system-ui";
+          ctx.fillText(`NPC: ${z.npc}`, z.x + 22, z.y + 66);
+        }
+
+        for (const c of cars) {
+          c.x += c.vx;
+          if (c.x > WORLD_W - 80) c.x = 40;
+          if (c.x < 40) c.x = WORLD_W - 80;
+          ctx.fillStyle = c.color;
+          ctx.beginPath(); ctx.roundRect(c.x, c.y, 76, 32, 9); ctx.fill();
+        }
+
+        ctx.fillStyle = state.vehicle === "sport" ? "#facc15" : state.vehicle === "sedan" ? "#38bdf8" : "#22c55e";
+        ctx.beginPath(); ctx.arc(state.px, state.py, 17, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.stroke();
+        ctx.restore();
+
+        if (isNight) { ctx.fillStyle = "rgba(3, 10, 28, 0.44)"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+
+        // رادار مصغّر
+        mctx.clearRect(0, 0, mini.width, mini.height);
+        const sx = mini.width / WORLD_W, sy = mini.height / WORLD_H;
+        for (const z of zones) { mctx.fillStyle = z.color + "88"; mctx.fillRect(z.x * sx, z.y * sy, z.w * sx, z.h * sy); }
+        mctx.fillStyle = "#ffffff"; mctx.beginPath(); mctx.arc(state.px * sx, state.py * sy, 3.5, 0, Math.PI * 2); mctx.fill();
+      }
+
+      let last = 0;
+      function loop(ts) {
+        if (ts - last > 105) {
+          const speed = state.vehicle === "sport" ? 36 : state.vehicle === "sedan" ? 24 : 13;
+          let dx = 0, dy = 0;
+          if (keys["arrowup"] || keys["w"]) dy -= 1;
+          if (keys["arrowdown"] || keys["s"]) dy += 1;
+          if (keys["arrowleft"] || keys["a"]) dx -= 1;
+          if (keys["arrowright"] || keys["d"]) dx += 1;
+          if (dx || dy) {
+            state.px = Math.max(28, Math.min(WORLD_W - 28, state.px + dx * speed));
+            state.py = Math.max(28, Math.min(WORLD_H - 28, state.py + dy * speed));
+            advanceTime(state.vehicle === "none" ? 6 : 3);
+            save(); renderHUD(); renderSide();
+          }
+          last = ts;
+        }
+        drawWorld();
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener("keydown", e => { keys[e.key.toLowerCase()] = true; });
+      window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
+      document.querySelectorAll("[data-dir]").forEach(b => {
+        const map = { up:[0,-28], down:[0,28], left:[-28,0], right:[28,0] };
+        b.onclick = () => { const [dx,dy] = map[b.dataset.dir]; state.px = Math.max(28, Math.min(WORLD_W - 28, state.px + dx)); state.py = Math.max(28, Math.min(WORLD_H - 28, state.py + dy)); advanceTime(4); save(); renderHUD(); renderSide(); };
+      });
+      document.querySelectorAll(".tab").forEach(t => {
+        t.onclick = () => {
+          document.querySelectorAll(".tab").forEach(x => x.classList.remove("active")); t.classList.add("active");
+          ["actions","quests","market","inv","bank","ach"].forEach(id => document.getElementById("tab-" + id).classList.toggle("hidden", t.dataset.tab !== id));
+        };
+      });
+      document.getElementById("depBtn").onclick = () => { const v = +document.getElementById("bankAmt").value; if (!v || v > state.cash) return toast("مبلغ غير صالح"); state.cash -= v; state.bank += v; save(); renderHUD(); toast("تم الإيداع"); };
+      document.getElementById("wdBtn").onclick = () => { const v = +document.getElementById("bankAmt").value; if (!v || v > state.bank) return toast("رصيد غير كافٍ"); state.bank -= v; state.cash += v; save(); renderHUD(); toast("تم السحب"); };
+      document.getElementById("sleepBtn").onclick = () => { state.minutes = 1440; advanceTime(0); state.energy = 100; renderHUD(); renderSide(); };
+      document.getElementById("eventBtn").onclick = () => { triggerEvent(); renderHUD(); };
+      document.getElementById("soundBtn").onclick = () => { state.sound = !state.sound; toast(state.sound ? "الصوت شغال" : "الصوت مكتوم"); };
+      document.getElementById("fsBtn").onclick = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); else document.exitFullscreen?.().catch(() => {}); };
+      document.getElementById("saveIoBtn").onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(state)); toast("تم نسخ ملف الحفظ JSON"); } catch { toast("تعذر النسخ"); } };
+      document.getElementById("resetBtn").onclick = () => { state = defaultState(); save(); renderHUD(); renderSide(); toast("تم التصفير"); };
+
+      renderHUD(); renderSide(); requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
